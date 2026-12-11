@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "../../lib/api";
+import UserMenu from "../../components/UserMenu";
 
 export default function NewParty() {
   const router = useRouter();
@@ -28,7 +29,7 @@ export default function NewParty() {
     finally { setBusy(false); }
   }
 
-  return <main className="container"><header className="nav"><Link className="brand" href="/">Merry<span>Match</span> 🎁</Link><Link href="/">← Dashboard</Link></header>
+  return <main className="container"><header className="nav"><Link className="brand" href="/">Merry<span>Match</span> 🎁</Link><UserMenu/></header>
     <section style={{maxWidth:680,margin:"42px auto"}}><div className="eyebrow">Start something joyful</div><h1 style={{fontSize:44}}>Create your party</h1>
       <p className="muted">Your suggested budget is a guideline, not a spending restriction.</p>
       <form className="panel" onSubmit={submit}>

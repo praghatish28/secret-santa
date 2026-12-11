@@ -8,7 +8,11 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.detail || `Request failed (${response.status})`);
+    // FastAPI validation errors (422) come back as a list of {msg, loc}; show the first one readably.
+    const detail = Array.isArray(body.detail)
+      ? String(body.detail[0]?.msg || "Please check the form").replace(/^Value error, /, "")
+      : body.detail;
+    throw new Error(detail || `Request failed (${response.status})`);
   }
   if (response.status === 204) return undefined as T;
   return response.json();

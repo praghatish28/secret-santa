@@ -17,6 +17,10 @@ class WishCreate(BaseModel):
     estimated_price: float | None = Field(default=None, gt=0, le=10000000)
     priority: int = Field(default=3, ge=1, le=5)
 
+class ProfileUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
 class WishUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=160)
     description: str | None = Field(default=None, max_length=2000)

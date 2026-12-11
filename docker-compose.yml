@@ -21,6 +21,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+  mailpit:
+    # Local email catcher: every email the app sends shows up at http://localhost:8025 (nothing is really delivered).
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
   web:
     build: ./frontend
     environment:
