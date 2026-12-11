@@ -1,6 +1,6 @@
 import hashlib, secrets
-from datetime import datetime, timezone
-from fastapi import Depends, HTTPException, Request
+from datetime import datetime, timedelta, timezone
+from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 from .db import get_db
 from .models import AppSession, User
@@ -13,6 +13,15 @@ def digest(value: str) -> str:
 
 def secret() -> str:
     return secrets.token_urlsafe(32)
+
+def start_session(db: Session, user: User, response: Response) -> None:
+    """Create a login session for `user`, commit, and set the session cookie on `response`."""
+    raw_session = secret()
+    db.add(AppSession(user_id=user.id, token_hash=digest(raw_session),
+                      expires_at=datetime.now(timezone.utc) + timedelta(days=settings.session_ttl_days)))
+    db.commit()
+    response.set_cookie(COOKIE, raw_session, httponly=True, secure=settings.cookie_secure, samesite="lax", path="/",
+                        max_age=settings.session_ttl_days * 86400)
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     raw = request.cookies.get(COOKIE)

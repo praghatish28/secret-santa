@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
@@ -13,7 +14,7 @@ from google.auth.transport import requests as google_requests
 from .config import settings
 from .db import get_db
 from .models import User, AppSession
-from .security import secret, digest
+from .security import secret, digest, start_session
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -58,22 +59,22 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(401, "Google identity verification failed")
     user = db.query(User).filter_by(google_sub=claims["sub"]).first()
     if not user:
+        # Same verified email already signed up with an email code: attach Google to that account.
+        user = db.query(User).filter(User.google_sub.is_(None), func.lower(User.email) == claims["email"].lower()).first()
+        if user:
+            user.google_sub = claims["sub"]
+    if not user:
         user = User(google_sub=claims["sub"], email=claims["email"], name=claims.get("name") or claims["email"], avatar_url=claims.get("picture"))
         db.add(user)
     else:
-        user.email, user.name, user.avatar_url = claims["email"], claims.get("name") or user.name, claims.get("picture")
+        # Name is only taken from Google on first sign-in; afterwards it is user-editable on the profile page.
+        user.email, user.avatar_url = claims["email"], claims.get("picture")
     db.flush()
-    raw_session = secret()
-    db.add(AppSession(user_id=user.id, token_hash=digest(raw_session),
-        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.session_ttl_days)))
-    db.commit()
-    cookie_name = "__Host-ss_session" if settings.cookie_secure else "ss_session"
     next_path = request.cookies.get("ss_next", "/")
     if not next_path.startswith("/") or next_path.startswith("//"):
         next_path = "/"
     response = RedirectResponse(settings.frontend_url + next_path, status_code=303)
-    response.set_cookie(cookie_name, raw_session, httponly=True, secure=settings.cookie_secure, samesite="lax", path="/",
-                        max_age=settings.session_ttl_days * 86400)
+    start_session(db, user, response)
     for key in ("ss_state", "ss_nonce", "ss_verifier", "ss_next"):
         response.delete_cookie(key, path="/")
     return response

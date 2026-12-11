@@ -1,0 +1,12 @@
+{
+  "name": "merrymatch-e2e",
+  "private": true,
+  "description": "Playwright UI + backend regression tests for MerryMatch. Needs the docker compose stack running.",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}

@@ -1,39 +1,34 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { API, api } from "./lib/api";
+import { api } from "./lib/api";
+import UserMenu, { type Me } from "./components/UserMenu";
 
-type User = { id: string; name: string; email: string };
 type Party = { id: string; name: string; event_date: string; currency: string; suggested_budget: number; member_count: number; status: string };
 
 export default function Home() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<Me | null>(null);
   const [parties, setParties] = useState<Party[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<User>("/auth/me")
+    api<Me>("/auth/me")
       .then(async (current) => { setUser(current); setParties(await api<Party[]>("/parties")); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  async function logout() {
-    try { await api("/auth/logout", { method: "POST" }); setUser(null); setParties([]); }
-    catch (e) { setError(e instanceof Error ? e.message : "Sign out failed"); }
-  }
-
   return <main className="container">
     <header className="nav">
       <Link className="brand" href="/">Merry<span>Match</span> 🎁</Link>
-      {user ? <div className="row"><span className="muted">{user.name}</span><button className="button secondary" onClick={logout}>Sign out</button></div>
-        : <a className="button" href={`${API}/auth/google`}>Continue with Google</a>}
+      {user ? <UserMenu user={user}/>
+        : <div className="row" style={{gap:8}}><Link className="button secondary" href="/login?mode=login">Log in</Link><Link className="button" href="/login">Sign up</Link></div>}
     </header>
     {!user ? <section className="hero">
       <div><div className="eyebrow">A little mystery. A lot of joy.</div><h1>Make gifting<br/><span style={{color:"#b33b35"}}>magical.</span></h1>
         <p className="muted" style={{fontSize:18,maxWidth:520}}>Create a Secret Santa party, invite your favourite people, share wishlists privately and let the surprise begin.</p>
-        <a className="button" href={`${API}/auth/google`}>🎄 Sign in with Google</a><p className="muted">We never see or store your Google password.</p>
+        <div className="row" style={{gap:10}}><Link className="button" href="/login">🎄 Get started</Link><Link className="button secondary" href="/login?mode=login">I have an account</Link></div><p className="muted">Sign in with Google or just your email. No passwords to remember.</p>
       </div>
       <div className="panel" style={{background:"#f0f3eb",textAlign:"center"}}><div style={{fontSize:76}}>🎁</div><h2>The best gifts come with a little mystery.</h2><p className="muted">One party. One secret match. A wishlist only your Secret Santa can see.</p></div>
     </section> : <section style={{padding:"42px 0"}}>
