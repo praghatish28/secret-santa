@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, loginCode, openAccountMenu, signUp, uniqueEmail } from "./helpers";
+import { API, codeAfter, openAccountMenu, signUp, uniqueEmail } from "./helpers";
 
 test.describe("Auth: sign up, log in, log out", () => {
   test("signed-out home page offers sign up and log in", async ({ page }) => {
@@ -32,8 +32,8 @@ test.describe("Auth: sign up, log in, log out", () => {
 
     await page.goto("/login?mode=login");
     await page.getByLabel("Email").fill(email.toUpperCase());
-    await page.getByRole("button", { name: "Email me a code" }).click();
-    await page.getByLabel("6-digit code").fill(await loginCode(page, email));
+    const code = await codeAfter(page, email, () => page.getByRole("button", { name: "Email me a code" }).click());
+    await page.getByLabel("6-digit code").fill(code);
     await page.getByRole("button", { name: "Log in" }).last().click();
     await expect(page.getByRole("heading", { name: "Hello, Anika!" })).toBeVisible();
   });
@@ -43,8 +43,7 @@ test.describe("Auth: sign up, log in, log out", () => {
     await page.goto("/login");
     await page.getByLabel("Full name").fill("Wrong Code");
     await page.getByLabel("Email").fill(email);
-    await page.getByRole("button", { name: "Email me a code" }).click();
-    const code = await loginCode(page, email);
+    const code = await codeAfter(page, email, () => page.getByRole("button", { name: "Email me a code" }).click());
     await page.getByLabel("6-digit code").fill(code === "000000" ? "111111" : "000000");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText("Incorrect code. 4 tries left.")).toBeVisible();

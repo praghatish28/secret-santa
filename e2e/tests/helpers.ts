@@ -7,7 +7,8 @@ let counter = 0;
 /** A fresh address per call so tests never collide or hit the code-sending limit. */
 export function uniqueEmail(prefix: string) {
   counter += 1;
-  return `${prefix.toLowerCase()}.${Date.now().toString(36)}${counter}@example.com`;
+  const safe = prefix.toLowerCase().replace(/[^a-z0-9]+/g, "") || "user";
+  return `${safe}.${Date.now().toString(36)}${counter}@example.com`;
 }
 
 type MailSummary = { ID: string; Subject: string; To: { Address: string }[] };
@@ -29,9 +30,20 @@ export async function waitForMail(page: Page, email: string, subjectPart: string
   return found!;
 }
 
-export async function loginCode(page: Page, email: string) {
-  const mail = await waitForMail(page, email, "is your MerryMatch code");
-  return mail.Subject.match(/\d{6}/)![0];
+/**
+ * Runs `send` (which must trigger a login-code email) and returns the code from the NEW email,
+ * ignoring any older code emails to the same address.
+ */
+export async function codeAfter(page: Page, email: string, send: () => Promise<void>) {
+  const before = new Set((await mailsTo(page, email)).map(m => m.ID));
+  await send();
+  let code = "";
+  await expect.poll(async () => {
+    const fresh = (await mailsTo(page, email)).find(m => !before.has(m.ID) && m.Subject.includes("is your MerryMatch code"));
+    code = fresh ? fresh.Subject.match(/\d{6}/)![0] : "";
+    return code;
+  }, { message: `new login code email to ${email}`, timeout: 15_000 }).not.toBe("");
+  return code;
 }
 
 /** Signs up through the real UI with an email code. Leaves the page wherever the app redirects. */
@@ -40,9 +52,11 @@ export async function signUp(page: Page, name: string, email: string, start = "/
   await page.getByRole("tab", { name: "Sign up" }).click();
   await page.getByLabel("Full name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a code" }).click();
-  await expect(page.getByText(`We sent a 6-digit code to ${email}`)).toBeVisible();
-  await page.getByLabel("6-digit code").fill(await loginCode(page, email));
+  const code = await codeAfter(page, email, async () => {
+    await page.getByRole("button", { name: "Email me a code" }).click();
+    await expect(page.getByText(`We sent a 6-digit code to ${email}`)).toBeVisible();
+  });
+  await page.getByLabel("6-digit code").fill(code);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(url => !url.pathname.startsWith("/login"));
 }
