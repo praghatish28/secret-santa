@@ -105,12 +105,40 @@ Stop the stack with `docker compose down`. To also remove the local PostgreSQL d
 
 ## Tests
 
-The backend includes unit tests for the draw algorithm and token helpers. To run them locally with Python dependencies installed:
+Two suites, both run automatically every morning at 06:00 IST by `.github/workflows/regression.yml`
+(also on demand from the Actions tab → **Daily regression** → **Run workflow**).
+
+| Suite | Where | What it covers |
+|---|---|---|
+| Backend API (pytest) | `backend/tests/` | `test_draw` (loop algorithm), `test_api_auth` (sessions, profile, Google OAuth), `test_api_email_auth` (email codes), `test_api_parties` (parties, invites, joining), `test_api_wishlist`, `test_api_draw` (draw, reveal, reshuffle, reopen, emails) |
+| UI end-to-end (Playwright) | `e2e/tests/` | `01-auth`, `02-profile`, `03-party`, `04-wishlist`, `05-draw`: real browser against the full Docker stack, reading login codes and notifications from Mailpit |
+
+**Backend tests** need a throwaway PostgreSQL database (it is wiped between tests):
 
 ```bash
 cd backend
 pip install -r requirements.txt
-PYTHONPATH=. pytest
+TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost:5432/merrymatch_test PYTHONPATH=. pytest
+```
+
+Without `TEST_DATABASE_URL` only the pure unit tests run; the API tests are skipped.
+
+**UI tests** need the stack running (`docker compose up -d --build`) and Node 22:
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npx playwright test          # npx playwright show-report  to view results
+```
+
+No Node installed? Run them in the Playwright image on the compose network instead
+(`scripts/local-proxy.mjs` forwards localhost:3000/8000/8025 to the services):
+
+```bash
+docker run --rm --network secret-santa_default -v "$PWD/e2e:/e2e" -w /e2e \
+  mcr.microsoft.com/playwright:v1.49.1-noble \
+  bash -c "npm ci && (node scripts/local-proxy.mjs &) && sleep 1 && npx playwright test"
 ```
 
 ## Security and production notes
